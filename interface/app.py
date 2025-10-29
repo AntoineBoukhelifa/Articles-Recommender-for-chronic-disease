@@ -1,3 +1,20 @@
+# ======================================================
+# app.py
+# ======================================================
+"""
+Streamlit web application for the medical article recommender system.
+
+This interface allows users to:
+--------------------------------
+1. Select a **pathology** and a **semantic tag** (e.g., "treatment", "education").
+2. Retrieve matching articles from a MongoDB database.
+3. Display details (title, abstract, tags).
+4. Generate AI-based **recommendations** using a fine-tuned SBERT model.
+
+The app connects directly to MongoDB, preprocesses input text,
+and uses semantic similarity between embeddings to recommend the most relevant articles.
+"""
+
 import streamlit as st
 from pymongo import MongoClient
 from utils.preprocessing import preprocess
@@ -7,38 +24,48 @@ import pandas as pd
 from utils.config_loader import load_config, get_mongo_config
 
 
-# --------------------------
-# ⚙️ CONFIGURATION MONGO
-# --------------------------
+# ======================================================
+# ⚙️ MONGODB CONFIGURATION
+# ======================================================
 config = load_config()
 mongo_cfg = get_mongo_config(config)
 
 
-# --------------------------
-# ⚙️ CONFIG STREAMLIT
-# --------------------------
-st.set_page_config(page_title="Articles Recommender for chronic disease", page_icon="🩺", layout="wide")
-st.title("🧠 Articles Recommender for chronic disease")
-st.markdown("### Recommandations d’articles par pathologie et tag (modèle fine-tuné)")
+# ======================================================
+# ⚙️ STREAMLIT CONFIGURATION
+# ======================================================
+st.set_page_config(
+    page_title="Medical Articles Recommender",
+    page_icon="🩺",
+    layout="wide"
+)
+
+st.title("🧠 Medical Articles Recommender")
+st.markdown("### Find articles and AI-based recommendations by pathology and tag (fine-tuned model)")
 
 
-
+# ======================================================
+# MODEL LOADING
+# ======================================================
 model = load_sbert_model()
 
-# --------------------------
-# 🔌 CONNEXION À MONGO
-# --------------------------
+
+# ======================================================
+# 🔌 MONGODB CONNECTION
+# ======================================================
 @st.cache_resource
 def get_collection():
+    """Establish a MongoDB connection and return the target collection."""
     client = MongoClient(mongo_cfg["uri"])
     db = client[mongo_cfg["db_name"]]
     return db[mongo_cfg["collection_name"]]
 
 collection = get_collection()
 
-# --------------------------
-# 🩺 LISTE DES PATHOLOGIES
-# --------------------------
+
+# ======================================================
+# 🩺 PATHOLOGY AND TAG SELECTION
+# ======================================================
 pathologies = [
     "Chronic Kidney Disease",
     "Diabetic Nephropathy",
@@ -60,9 +87,6 @@ pathologies = [
     "Peripheral Arterial Disease",
 ]
 
-# --------------------------
-# LISTE DES TAGS (à adapter selon ta base)
-# --------------------------
 tags = [
     "symptom",
     "prevention",
@@ -73,22 +97,23 @@ tags = [
 ]
 
 
-# --------------------------
-# SÉLECTION UTILISATEUR
-# --------------------------
+# ======================================================
+# USER SELECTION
+# ======================================================
 col1, col2 = st.columns(2)
 with col1:
-    selected_pathology = st.selectbox("🩺 Choisis une pathologie :", pathologies)
+    selected_pathology = st.selectbox("🩺 Choose a pathology:", pathologies)
 with col2:
-    selected_tag = st.selectbox("🏷️ Choisis un tag :", tags)
+    selected_tag = st.selectbox("🏷️ Choose a tag:", tags)
 
+# ======================================================
+# QUERY EXECUTION
+# ======================================================
 if selected_pathology and selected_tag:
     clean_path = preprocess(selected_pathology)
     clean_tag = preprocess(selected_tag)
 
-    # --------------------------
-    # RECHERCHE DES ARTICLES
-    # --------------------------
+    # MongoDB query for matching articles
     query = {"$and": [
         {"pathologies": {"$regex": clean_path, "$options": "i"}},
         {"tags": {"$regex": clean_tag, "$options": "i"}},
@@ -99,27 +124,31 @@ if selected_pathology and selected_tag:
         {"_id": 0, "title": 1, "abstract": 1, "source": 1, "pathologies": 1, "tags": 1}
     ).limit(5))
 
+    # ======================================================
+    # DISPLAY RESULTS
+    # ======================================================
     if results:
-        st.success(f"{len(results)} article(s) trouvé(s) pour : **{selected_pathology}** — *{selected_tag}*")
+        st.success(f"{len(results)} article(s) found for: **{selected_pathology}** — *{selected_tag}*")
 
         titles = [r["title"] for r in results]
-        selected_title = st.selectbox("📰 Sélectionne un article :", titles)
+        selected_title = st.selectbox("📰 Select an article:", titles)
 
         article = next(r for r in results if r["title"] == selected_title)
         st.subheader(article["title"])
-        st.caption(f"Source : {article.get('source', 'inconnue')}")
-        st.write(article.get("abstract", "Pas de résumé disponible."))
+        st.caption(f"Source: {article.get('source', 'Unknown')}")
+        st.write(article.get("abstract", "No abstract available."))
         if "tags" in article:
-            st.markdown(f"**Tags :** {', '.join(article['tags']) if isinstance(article['tags'], list) else article['tags']}")
+            st.markdown(f"**Tags:** {', '.join(article['tags']) if isinstance(article['tags'], list) else article['tags']}")
 
-        # --------------------------
-        # RECOMMANDATIONS SBERT
-        # --------------------------
+        # ======================================================
+        # 🧩 SBERT RECOMMENDATIONS
+        # ======================================================
         st.markdown("---")
-        st.subheader("Articles recommandés par le modèle fine-tuné")
+        st.subheader("🔎 AI-Based Recommendations (Fine-Tuned SBERT Model)")
 
         excluded_titles = [r["title"] for r in results]
 
+        # Sample corpus from MongoDB for similarity search
         corpus = list(
             collection.aggregate([
                 {"$sample": {"size": 200}},
@@ -141,6 +170,7 @@ if selected_pathology and selected_tag:
             selected_pathology + " " + selected_tag
         )
 
+        # Generate embeddings
         query_embedding = encode_corpus(model, [query_text])[0]
         corpus_embeddings = encode_corpus(model, df["text"].tolist())
 
@@ -148,24 +178,26 @@ if selected_pathology and selected_tag:
         recommended_articles = df.iloc[indices]
         recommended_articles = recommended_articles[~recommended_articles["title"].isin(excluded_titles)]
 
+        # ======================================================
+        # DISPLAY RECOMMENDATIONS
+        # ======================================================
         if recommended_articles.empty:
-            st.warning("Aucune recommandation pertinente trouvée.")
+            st.warning("No relevant recommendations found.")
         else:
             for idx, row in recommended_articles.iterrows():
                 with st.expander(f"{row['title']} (score: {scores[list(recommended_articles.index).index(idx)]:.2f})"):
-                    st.caption(f"Source : {row.get('source', 'inconnue')}")
-                    st.write(row.get("abstract", "Pas de résumé disponible."))
+                    st.caption(f"Source: {row.get('source', 'Unknown')}")
+                    st.write(row.get("abstract", "No abstract available."))
 
-                    # ✅ Affichage clair des tags associés
                     tags_display = row.get("tags", [])
                     if isinstance(tags_display, list):
-                        st.markdown(f"**Tags :** {', '.join(tags_display)}")
+                        st.markdown(f"**Tags:** {', '.join(tags_display)}")
                     elif isinstance(tags_display, str) and tags_display.strip():
-                        st.markdown(f"**Tags :** {tags_display}")
+                        st.markdown(f"**Tags:** {tags_display}")
                     else:
-                        st.markdown("_Aucun tag disponible._")
+                        st.markdown("_No tags available._")
 
     else:
-        st.warning(f"Aucun article trouvé pour **{selected_pathology}** avec le tag **{selected_tag}**.")
+        st.warning(f"No articles found for **{selected_pathology}** with tag **{selected_tag}**.")
 else:
-    st.info("Choisis une pathologie et un tag pour commencer.")
+    st.info("Please select a pathology and a tag to start.")

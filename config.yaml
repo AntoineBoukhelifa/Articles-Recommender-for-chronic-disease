@@ -62,7 +62,7 @@ scraping:
 mongodb:
   uri: "mongodb://localhost:27017/"
   db_name: "recommendation_articles_pubmed"
-  collection_name: "article_config"
+  collection_name: "articles_test"
 
 
 # ------------------------------
@@ -71,7 +71,7 @@ mongodb:
 model:
   base_model: "pritamdeka/BioBERT-mnli-snli-scinli-scitail-mednli-stsb"
   finetuned_dir: "/home/aboukhelifa/Bureau/Recommendation/models/fine_tunning/superbert_finetuned"
-  csv_path: "/home/aboukhelifa/Bureau/Recommendation/data/article_config.csv"
+  csv_path: "/home/aboukhelifa/Bureau/Recommendation/data/articles_test.csv"
   epochs: 2
   batch_size: 8
   val_ratio: 0.1
