@@ -1,18 +1,18 @@
 # ===============================================
-# CONFIGURATION GLOBALE — RECOMMENDATIONS V1
+# GLOBAL CONFIGURATION — RECOMMENDATIONS V1
 # ===============================================
 
 # ------------------------------
-# PARAMÈTRES DE SCRAPING
+# SCRAPING PARAMETERS
 # ------------------------------
 
 scraping:
   source: "pubmed"
-  email: "aboukhelifa.job@gmail.com"              # Obligatoire pour utiliser l’API Entrez
-  api_key: "a70aed2d1b4f2d42ce8337006b2b5b039208" # Clé API PubMed
-  start_year: 2000                                # Première année incluse
-  end_year: 2025                                  # Dernière année incluse
-  max_per_disease: 5
+  email: "email"              # Required for using the Entrez API
+  api_key: "apikey"               # PubMed API key
+  start_year: 2000                               
+  end_year: 2025                                  
+  max_per_disease: 5                              
 
   keywords:
     - "Chronic Kidney Disease"
@@ -33,7 +33,6 @@ scraping:
     - "Arrhythmias, Cardiac"
     - "Cardiomyopathies"
     - "Peripheral Arterial Disease"
-
 
   category_mapping:
     "Chronic Kidney Disease": "renal"
@@ -66,28 +65,30 @@ mongodb:
 
 
 # ------------------------------
-# MODÈLE ET ENTRAÎNEMENT
+# MODEL AND TRAINING
 # ------------------------------
 model:
   base_model: "pritamdeka/BioBERT-mnli-snli-scinli-scitail-mednli-stsb"
-  finetuned_dir: "/home/aboukhelifa/Bureau/Recommendation/models/fine_tunning/superbert_finetuned"
-  csv_path: "/home/aboukhelifa/Bureau/Recommendation/data/articles_test.csv"
+  finetuned_dir: "./Recommendation/models/fine_tunning/superbert_finetuned"
+  csv_path: "./Recommendation/data/articles_test.csv"
   epochs: 2
   batch_size: 8
   val_ratio: 0.1
   max_per_label: 1000
   seed: 42
   label_col: "pathologies[0]"
-  device: "cuda"  
+  device: "cuda"
 
-  # ------------------------------
-# INTERFACE STREAMLIT
+
+# ------------------------------
+# STREAMLIT INTERFACE
 # ------------------------------
 interface:
-  page_title: "Article Recommender"
+  page_title: "Medical Articles Recommender"
   page_icon: "🩺"
   layout: "wide"
   port: 8501
+
   pathologies:
     - "Chronic Kidney Disease"
     - "Diabetic Nephropathy"
@@ -102,6 +103,7 @@ interface:
     - "Hypertension"
     - "Heart Failure"
     - "Coronary Disease"
+
   tags:
     - "symptom"
     - "prevention"
@@ -110,6 +112,7 @@ interface:
     - "early detection"
     - "monitoring"
 
+
 # ------------------------------
 # LOGGING
 # ------------------------------
@@ -117,5 +120,5 @@ logging:
   level: "INFO"
   log_dir: "logs"
   file_name: "article_recommendations.log"
-  rotation: "10 MB"
-  retention: "30 days" 
+  rotation: "10 MB"        # Max file size before rotating logs
+  retention: "30 days"     # Duration to retain old logs
