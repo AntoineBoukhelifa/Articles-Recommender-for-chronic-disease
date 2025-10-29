@@ -1,0 +1,9 @@
+# Ce fichier contient les dépendances nécessaires
+requests
+PyYAML
+pymongo
+biopython
+scikit-learn
+pandas
+sentence-transformers
+streamlit

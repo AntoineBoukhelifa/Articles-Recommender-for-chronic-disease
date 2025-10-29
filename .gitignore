@@ -1,0 +1,27 @@
+# === Python / Cache ===
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+.env
+
+# === Données & Logs ===
+logs/
+data/
+*.csv
+*.json
+
+# === Modèles lourds ===
+models/fine_tunning/superbert_finetuned/
+*.pt
+*.bin
+*.safetensors
+*.pkl
+
+# === Streamlit cache ===
+.streamlit/
+
+# === OS ===
+.DS_Store
+Thumbs.db

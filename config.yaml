@@ -1,0 +1,121 @@
+# ===============================================
+# CONFIGURATION GLOBALE — RECOMMENDATIONS V1
+# ===============================================
+
+# ------------------------------
+# PARAMÈTRES DE SCRAPING
+# ------------------------------
+
+scraping:
+  source: "pubmed"
+  email: "aboukhelifa.job@gmail.com"              # Obligatoire pour utiliser l’API Entrez
+  api_key: "a70aed2d1b4f2d42ce8337006b2b5b039208" # Clé API PubMed
+  start_year: 2000                                # Première année incluse
+  end_year: 2025                                  # Dernière année incluse
+  max_per_disease: 5
+
+  keywords:
+    - "Chronic Kidney Disease"
+    - "Diabetic Nephropathy"
+    - "Hypertensive Nephropathy"
+    - "Glomerulonephritis"
+    - "Polycystic Kidney, Autosomal Dominant"
+    - "Interstitial Nephritis"
+    - "Lupus Nephritis"
+    - "Graft Rejection"
+    - "Obstructive Uropathy"
+    - "Lupus Erythematosus, Systemic"
+    - "Hypertension"
+    - "Heart Failure"
+    - "Coronary Disease"
+    - "Stroke"
+    - "Heart Valve Diseases"
+    - "Arrhythmias, Cardiac"
+    - "Cardiomyopathies"
+    - "Peripheral Arterial Disease"
+
+
+  category_mapping:
+    "Chronic Kidney Disease": "renal"
+    "Diabetic Nephropathy": "renal"
+    "Hypertensive Nephropathy": "renal"
+    "Glomerulonephritis": "renal"
+    "Polycystic Kidney, Autosomal Dominant": "renal"
+    "Interstitial Nephritis": "renal"
+    "Lupus Nephritis": "renal"
+    "Graft Rejection": "renal"
+    "Obstructive Uropathy": "renal"
+    "Lupus Erythematosus, Systemic": "renal"
+    "Hypertension": "cardiovascular"
+    "Heart Failure": "cardiovascular"
+    "Coronary Disease": "cardiovascular"
+    "Stroke": "cardiovascular"
+    "Heart Valve Diseases": "cardiovascular"
+    "Arrhythmias, Cardiac": "cardiovascular"
+    "Cardiomyopathies": "cardiovascular"
+    "Peripheral Arterial Disease": "cardiovascular"
+
+
+# ------------------------------
+# MONGODB
+# ------------------------------
+mongodb:
+  uri: "mongodb://localhost:27017/"
+  db_name: "recommendation_articles_pubmed"
+  collection_name: "article_config"
+
+
+# ------------------------------
+# MODÈLE ET ENTRAÎNEMENT
+# ------------------------------
+model:
+  base_model: "pritamdeka/BioBERT-mnli-snli-scinli-scitail-mednli-stsb"
+  finetuned_dir: "/home/aboukhelifa/Bureau/Recommendation/models/fine_tunning/superbert_finetuned"
+  csv_path: "/home/aboukhelifa/Bureau/Recommendation/data/article_config.csv"
+  epochs: 2
+  batch_size: 8
+  val_ratio: 0.1
+  max_per_label: 1000
+  seed: 42
+  label_col: "pathologies[0]"
+  device: "cuda"  
+
+  # ------------------------------
+# INTERFACE STREAMLIT
+# ------------------------------
+interface:
+  page_title: "Article Recommender"
+  page_icon: "🩺"
+  layout: "wide"
+  port: 8501
+  pathologies:
+    - "Chronic Kidney Disease"
+    - "Diabetic Nephropathy"
+    - "Hypertensive Nephropathy"
+    - "Glomerulonephritis"
+    - "Polycystic Kidney, Autosomal Dominant"
+    - "Interstitial Nephritis"
+    - "Lupus Nephritis"
+    - "Graft Rejection"
+    - "Obstructive Uropathy"
+    - "Lupus Erythematosus, Systemic"
+    - "Hypertension"
+    - "Heart Failure"
+    - "Coronary Disease"
+  tags:
+    - "symptom"
+    - "prevention"
+    - "education"
+    - "treatment"
+    - "early detection"
+    - "monitoring"
+
+# ------------------------------
+# LOGGING
+# ------------------------------
+logging:
+  level: "INFO"
+  log_dir: "logs"
+  file_name: "article_recommendations.log"
+  rotation: "10 MB"
+  retention: "30 days" 
