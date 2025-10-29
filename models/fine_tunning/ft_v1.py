@@ -1,35 +1,49 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+# ======================================================
+# ft_v1.py
+# ======================================================
 """
-Fine-tuning local de SuperBERT pour la recommandation d’articles médicaux.
-- Chargement automatique du CSV
-- Nettoyage et lemmatisation via ta fonction preprocess()
-- Entraînement et évaluation sans aucun argument en ligne de commande
+Fine-tuning SuperBERT locally for medical article recommendation.
+
+This script performs the full fine-tuning pipeline:
+---------------------------------------------------
+1. Loads a CSV dataset of medical articles.
+2. Cleans, structures, and builds positive/negative pairs.
+3. Fine-tunes a Sentence-BERT model (SuperBERT variant).
+4. Evaluates performance using Recall@K metrics.
+5. Saves the fine-tuned model and evaluation metrics.
+
+No command-line arguments are required; all parameters are loaded
+from a configuration YAML file.
 """
 
 import os
 import random
-import math
 from collections import defaultdict
 import numpy as np
 import pandas as pd
 import torch
 from tqdm import tqdm
-from sentence_transformers import SentenceTransformer, InputExample, losses, util
+from sentence_transformers import SentenceTransformer, InputExample, losses
 from torch.utils.data import DataLoader
-from models.fine_tunning.train_utils import set_seed, build_text, build_pairs, compute_recall_at_k
+from models.fine_tunning.train_utils import (
+    set_seed,
+    build_text,
+    build_pairs,
+    compute_recall_at_k,
+)
 from utils.config_loader import load_config, get_model_config
 
 
-# ==============================
-# ⚙️ CHARGEMENT DE LA CONFIG
-# ==============================
-
+# ======================================================
+# LOAD CONFIGURATION
+# ======================================================
 config = load_config()
 model_cfg = get_model_config(config)
 
-# Variables du YAML
+# Variables from YAML config
 CSV_PATH = model_cfg.get("csv_path", "data/recommendation_articles.csv")
 MODEL_NAME = model_cfg.get("base_model", "pritamdeka/BioBERT-mnli-snli-scinli-scitail-mednli-stsb")
 OUTPUT_DIR = model_cfg.get("finetuned_dir", "models/fine_tuning/superbert_finetuned")
@@ -42,32 +56,39 @@ SEED = model_cfg.get("seed", 42)
 DEVICE = model_cfg.get("device", "cuda")
 
 
-# ==============================
-# 🚀 PIPELINE COMPLET
-# ==============================
+# ======================================================
+# MAIN TRAINING PIPELINE
+# ======================================================
 def main():
-    print("Lancement du fine-tuning SuperBERT (local)...")
+    """Main function to fine-tune SuperBERT locally."""
+    print("Starting SuperBERT fine-tuning (local)...")
     set_seed(SEED)
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    print("Chargement du CSV...")
+    print("Loading CSV dataset...")
     df = pd.read_csv(CSV_PATH, low_memory=False)
     df = df[df["title"].notna() | df["abstract"].notna()]
     df.reset_index(drop=True, inplace=True)
-    print(f"{len(df)} articles chargés.")
+    print(f"{len(df)} articles loaded.")
 
-    # Création des paires
+    # --------------------------------------------
+    # BUILD PAIRS
+    # --------------------------------------------
     positives, negatives = build_pairs(df, LABEL_COL, MAX_PER_LABEL)
-    print(f"Paires générées : {len(positives)} positives, {len(negatives)} négatives")
+    print(f"Generated pairs: {len(positives)} positive, {len(negatives)} negative")
 
-    # Split train/val
+    # --------------------------------------------
+    # TRAIN/VALIDATION SPLIT
+    # --------------------------------------------
     all_ids = list(df.index)
     random.shuffle(all_ids)
     n_val = int(len(all_ids) * VAL_RATIO)
     val_ids = all_ids[:n_val]
     train_ids = set(all_ids[n_val:])
 
-    # Préparation des exemples
+    # --------------------------------------------
+    # BUILD TRAINING EXAMPLES
+    # --------------------------------------------
     train_examples = []
     for (a, b) in positives + negatives:
         if a in train_ids and b in train_ids:
@@ -77,17 +98,21 @@ def main():
             if text_a and text_b:
                 train_examples.append(InputExample(texts=[text_a, text_b], label=label))
 
-    print(f"{len(train_examples)} exemples pour l'entraînement")
+    print(f"{len(train_examples)} examples prepared for training.")
 
-    # Chargement du modèle
-    print(f"Chargement du modèle : {MODEL_NAME}")
+    # --------------------------------------------
+    # MODEL LOADING
+    # --------------------------------------------
+    print(f"Loading model: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME)
 
-    # Entraînement
+    # --------------------------------------------
+    # TRAINING LOOP
+    # --------------------------------------------
     train_loader = DataLoader(train_examples, shuffle=True, batch_size=BATCH_SIZE)
     loss = losses.CosineSimilarityLoss(model)
 
-    print("Démarrage de l'entraînement...")
+    print("Starting training...")
     model.fit(
         train_objectives=[(train_loader, loss)],
         epochs=EPOCHS,
@@ -96,21 +121,29 @@ def main():
         use_amp=True
     )
 
-    # Évaluation
-    print("Évaluation du modèle...")
+    # --------------------------------------------
+    # EVALUATION
+    # --------------------------------------------
+    print("Evaluating model...")
     metrics = compute_recall_at_k(model, df, val_ids, LABEL_COL)
     for k, v in metrics.items():
         print(f"{k}: {v:.4f}")
 
-    # Sauvegarde
-    print("Sauvegarde du modèle et des métriques...")
+    # --------------------------------------------
+    # SAVE MODEL & METRICS
+    # --------------------------------------------
+    print("Saving model and validation metrics...")
     model.save(OUTPUT_DIR)
     with open(os.path.join(OUTPUT_DIR, "val_metrics.txt"), "w") as f:
         for k, v in metrics.items():
             f.write(f"{k}: {v:.4f}\n")
 
-    print(f"Terminé — modèle sauvegardé dans {OUTPUT_DIR}")
+    print(f"✅ Done — model saved to {OUTPUT_DIR}")
 
 
+# ======================================================
+# ENTRY POINT
+# ======================================================
 if __name__ == "__main__":
     main()
+
